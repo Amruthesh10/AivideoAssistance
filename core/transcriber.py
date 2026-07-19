@@ -1,4 +1,4 @@
-import whisper
+from faster_whisper import WhisperModel
 import os
 import requests
 from pydub import AudioSegment
@@ -19,22 +19,32 @@ _model = None
 
 
 def load_model():
+    global _model
 
-    global _model  
+    if _model is None:
+        print(f"Loading Faster-Whisper model: {WHISPER_MODEL} ...")
 
-    if _model is None: 
-        print(f"Loading Whisper model: {WHISPER_MODEL} ...")
-        _model = whisper.load_model(WHISPER_MODEL) 
-        print("Whisper model loaded.")
-    return _model 
+        _model = WhisperModel(
+            WHISPER_MODEL,
+            device="cpu",          # Use "cuda" if you have an NVIDIA GPU
+            compute_type="int8"    # Use "float16" for CUDA
+        )
 
+        print("Faster-Whisper model loaded.")
+
+    return _model
 
 def transcribe_chunk_whisper(chunk_path: str) -> str:
+    model = load_model()
 
-    model = load_model()  
+    segments, info = model.transcribe(
+        chunk_path,
+        task="transcribe"
+    )
 
-    result = model.transcribe(chunk_path, task="transcribe")  
-    return result["text"]  
+    text = "".join(segment.text for segment in segments)
+
+    return text
 
 
 def _send_to_sarvam(piece_path: str) -> str:
